@@ -1,0 +1,671 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Memorizador de Redação</title>
+    <!-- Carrega o Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Carrega a biblioteca JSDiff (para o Método 3) -->
+    <script src="https://cdn.jsdelivr.net/npm/diff@5.0.0/dist/diff.min.js"></script>
+    <style>
+        /* Estilo para a fonte Inter */
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        /* Adicionando a fonte Inter ao head */
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+
+        /* Estilo para inputs de lacuna (Método 1) */
+        .lacuna {
+            border-bottom: 2px solid #9ca3af; /* gray-400 */
+            background-color: transparent;
+            text-align: center;
+            margin: 0 4px;
+            padding: 2px 4px;
+            transition: all 0.2s ease-in-out;
+        }
+        .lacuna:focus {
+            outline: none;
+            border-bottom-color: #3b82f6; /* blue-500 */
+        }
+        .lacuna-correta {
+            border-bottom-color: #22c55e; /* green-500 */
+        }
+        .lacuna-errada {
+            border-bottom-color: #ef4444; /* red-500 */
+        }
+
+        /* Estilo para blocos de arrastar (Método 2) */
+        .bloco-arrastavel {
+            cursor: move;
+            user-select: none;
+        }
+        /* Classe para feedback visual ao arrastar */
+        .drag-over {
+            border-style: dashed;
+            border-color: #3b82f6; /* blue-500 */
+            background-color: #eff6ff; /* blue-50 */
+        }
+
+        /* Estilo para Diff (Método 3) */
+        #resultado-diff del {
+            background-color: #fee2e2; /* red-100 */
+            color: #b91c1c; /* red-700 */
+            text-decoration: line-through;
+            padding: 2px;
+            border-radius: 4px;
+        }
+        #resultado-diff ins {
+            background-color: #dcfce7; /* green-100 */
+            color: #166534; /* green-700 */
+            text-decoration: none;
+            padding: 2px;
+            border-radius: 4px;
+        }
+        
+        /* Estilo para Gatilhos (Método 5) */
+        .palavra-gatilho {
+            cursor: pointer;
+            padding: 2px 0;
+            transition: background-color 0.2s;
+        }
+        .palavra-gatilho:hover {
+            background-color: #fef3c7; /* yellow-100 */
+        }
+        .gatilho-selecionado {
+            background-color: #fde047; /* yellow-400 */
+            border-radius: 4px;
+            padding: 2px;
+        }
+        .chip-gatilho {
+            background-color: #e0e7ff; /* indigo-100 */
+            color: #3730a3; /* indigo-800 */
+            padding: 4px 10px;
+            border-radius: 9999px;
+            font-weight: 500;
+        }
+    </style>
+</head>
+<body class="bg-gray-100 text-gray-900">
+
+    <!-- Container Principal -->
+    <div class="flex flex-col md:flex-row min-h-screen">
+
+        <!-- Barra Lateral (Menu) -->
+        <aside id="menu-lateral" class="w-full md:w-64 bg-gray-800 text-white p-4 md:p-6 flex-shrink-0 hidden">
+            <h2 class="text-2xl font-bold mb-6">Métodos</h2>
+            <nav class="flex flex-row md:flex-col gap-2 overflow-x-auto pb-2 md:pb-0">
+                <button data-metodo="evaporador" class="menu-botao w-full text-left p-3 rounded-lg hover:bg-gray-700 transition-colors">
+                    1. O Evaporador
+                </button>
+                <button data-metodo="quebra-cabeca" class="menu-botao w-full text-left p-3 rounded-lg hover:bg-gray-700 transition-colors">
+                    2. O Quebra-Cabeça
+                </button>
+                <button data-metodo="ditado" class="menu-botao w-full text-left p-3 rounded-lg hover:bg-gray-700 transition-colors">
+                    3. O Ditado
+                </button>
+                <button data-metodo="teleprompter" class="menu-botao w-full text-left p-3 rounded-lg hover:bg-gray-700 transition-colors">
+                    4. Teleprompter
+                </button>
+                <button data-metodo="gatilhos" class="menu-botao w-full text-left p-3 rounded-lg hover:bg-gray-700 transition-colors">
+                    5. Mapa de Gatilhos
+                </button>
+            </nav>
+            <div class="mt-auto pt-6">
+                <button id="resetar-texto-btn" class="w-full text-left p-3 rounded-lg bg-red-600 hover:bg-red-700 transition-colors text-sm font-medium">
+                    Trocar Redação
+                </button>
+            </div>
+        </aside>
+
+        <!-- Área de Conteúdo -->
+        <main class="flex-grow p-4 md:p-8">
+
+            <!-- Seção de Setup (Inicial) -->
+            <div id="secao-setup" class="bg-white p-6 rounded-lg shadow-md max-w-3xl mx-auto">
+                <h1 class="text-3xl font-bold text-center mb-4">Memorizador de Redação</h1>
+                <p class="text-gray-600 text-center mb-6">Cole sua redação abaixo. Ela será salva no seu navegador para você praticar.</p>
+                
+                <textarea id="texto-original-input" 
+                          class="w-full h-64 p-4 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                          placeholder="Cole sua redação aqui..."></textarea>
+                
+                <button id="salvar-texto-btn" 
+                        class="w-full mt-4 p-3 bg-blue-600 text-white font-bold rounded-lg hover:bg-blue-700 transition-colors">
+                    Salvar e Começar a Praticar
+                </button>
+            </div>
+
+            <!-- Área de Prática (Conteúdo dos Métodos) -->
+            <div id="area-de-pratica" class="hidden">
+                <!-- O conteúdo será injetado pelo JavaScript -->
+            </div>
+
+        </main>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            // --- ELEMENTOS DO DOM ---
+            const secaoSetup = document.getElementById('secao-setup');
+            const menuLateral = document.getElementById('menu-lateral');
+            const areaDePratica = document.getElementById('area-de-pratica');
+            const inputTextoOriginal = document.getElementById('texto-original-input');
+            const btnSalvar = document.getElementById('salvar-texto-btn');
+            const btnResetar = document.getElementById('resetar-texto-btn');
+            const botoesMenu = document.querySelectorAll('.menu-botao');
+
+            // --- ESTADO GLOBAL ---
+            let textoOriginal = '';
+            let gatilhosSalvos = [];
+            let metodoAtivo = '';
+            let teleprompterState = { indice: 0, blocos: [], visivel: true };
+            let gatilhosState = { modo: 'pratica' }; // 'pratica' ou 'edicao'
+
+            // --- INICIALIZAÇÃO ---
+            function inicializarApp() {
+                textoOriginal = localStorage.getItem('redacao');
+                const gatilhosJson = localStorage.getItem('redacao_gatilhos');
+
+                if (gatilhosJson) {
+                    gatilhosSalvos = JSON.parse(gatilhosJson);
+                } else {
+                    gatilhosSalvos = [];
+                }
+
+                if (textoOriginal) {
+                    inputTextoOriginal.value = textoOriginal;
+                    mostrarApp();
+                    mudarMetodo('evaporador'); // Começa no primeiro método
+                } else {
+                    mostrarSetup();
+                }
+            }
+
+            // --- CONTROLE DE EXIBIÇÃO ---
+            function mostrarSetup() {
+                secaoSetup.classList.remove('hidden');
+                menuLateral.classList.add('hidden');
+                areaDePratica.classList.add('hidden');
+            }
+
+            function mostrarApp() {
+                secaoSetup.classList.add('hidden');
+                menuLateral.classList.remove('hidden');
+                menuLateral.classList.add('flex', 'md:block'); // Ajuste para responsivo
+                areaDePratica.classList.remove('hidden');
+            }
+
+            // --- GERENCIAMENTO DE EVENTOS ---
+            btnSalvar.addEventListener('click', () => {
+                const texto = inputTextoOriginal.value.trim();
+                if (texto) {
+                    localStorage.setItem('redacao', texto);
+                    textoOriginal = texto;
+                    // Reseta os gatilhos se o texto mudar
+                    localStorage.removeItem('redacao_gatilhos');
+                    gatilhosSalvos = [];
+                    
+                    mostrarApp();
+                    mudarMetodo('evaporador');
+                } else {
+                    // Simples feedback; não usar alert()
+                    inputTextoOriginal.classList.add('border-red-500');
+                    setTimeout(() => inputTextoOriginal.classList.remove('border-red-500'), 1000);
+                }
+            });
+
+            btnResetar.addEventListener('click', () => {
+                // Não usar confirm()
+                // Apenas volta para a tela de setup
+                localStorage.removeItem('redacao');
+                localStorage.removeItem('redacao_gatilhos');
+                textoOriginal = '';
+                gatilhosSalvos = [];
+                inputTextoOriginal.value = '';
+                mostrarSetup();
+            });
+
+            botoesMenu.forEach(botao => {
+                botao.addEventListener('click', () => {
+                    mudarMetodo(botao.dataset.metodo);
+                });
+            });
+            
+            // Delegação de eventos para a área de prática
+            areaDePratica.addEventListener('input', (e) => {
+                if (e.target.classList.contains('lacuna')) {
+                    handleEvaporadorInput(e.target);
+                }
+                if (e.target.id === 'texto-usuario-ditado') {
+                    handleDitadoInput(e.target);
+                }
+            });
+
+            areaDePratica.addEventListener('click', (e) => {
+                // --- Método 4: Teleprompter ---
+                if (e.target.id === 'tele-anterior') {
+                    if (teleprompterState.indice > 0) {
+                        teleprompterState.indice--;
+                        atualizarDisplayTeleprompter();
+                    }
+                }
+                if (e.target.id === 'tele-proximo') {
+                    if (teleprompterState.indice < teleprompterState.blocos.length - 1) {
+                        teleprompterState.indice++;
+                        atualizarDisplayTeleprompter();
+                    }
+                }
+                if (e.target.id === 'tele-mostrar-esconder') {
+                    teleprompterState.visivel = !teleprompterState.visivel;
+                    atualizarDisplayTeleprompter();
+                    e.target.textContent = teleprompterState.visivel ? 'Esconder Texto' : 'Mostrar Texto';
+                }
+                
+                // --- Método 5: Gatilhos ---
+                if (e.target.classList.contains('palavra-gatilho')) {
+                    e.target.classList.toggle('gatilho-selecionado');
+                }
+                if (e.target.id === 'salvar-gatilhos-btn') {
+                    salvarGatilhos();
+                }
+                if (e.target.id === 'editar-gatilhos-btn') {
+                    gatilhosState.modo = 'edicao';
+                    renderizarGatilhos();
+                }
+                if (e.target.id === 'praticar-gatilhos-btn') {
+                    gatilhosState.modo = 'pratica';
+                    renderizarGatilhos();
+                }
+                if (e.target.id === 'revelar-texto-gatilho-btn') {
+                    const textoOculto = document.getElementById('texto-original-oculto');
+                    if (textoOculto) {
+                        textoOculto.classList.toggle('hidden');
+                    }
+                }
+            });
+
+            // --- LÓGICA DE MUDANÇA DE MÉTODO ---
+            function mudarMetodo(metodo) {
+                metodoAtivo = metodo;
+                // Atualiza estilo do botão ativo
+                botoesMenu.forEach(btn => {
+                    if (btn.dataset.metodo === metodo) {
+                        btn.classList.add('bg-blue-600', 'font-bold');
+                    } else {
+                        btn.classList.remove('bg-blue-600', 'font-bold');
+                    }
+                });
+
+                // Renderiza o método
+                switch (metodo) {
+                    case 'evaporador':
+                        renderizarEvaporador();
+                        break;
+                    case 'quebra-cabeca':
+                        renderizarQuebraCabeca();
+                        break;
+                    case 'ditado':
+                        renderizarDitado();
+                        break;
+                    case 'teleprompter':
+                        renderizarTeleprompter();
+                        break;
+                    case 'gatilhos':
+                        renderizarGatilhos();
+                        break;
+                }
+            }
+
+            // --- MÉTODO 1: O EVAPORADOR ---
+            function renderizarEvaporador() {
+                areaDePratica.innerHTML = `
+                    <div class="bg-white p-6 rounded-lg shadow-md">
+                        <h2 class="text-2xl font-bold mb-4">Método 1: O Evaporador (Lacunas)</h2>
+                        <p class="text-gray-600 mb-4">Tente preencher as palavras que faltam. Use o slider para ajustar a dificuldade.</p>
+                        <div class="mb-4">
+                            <label for="dificuldade-slider" class="block mb-2 font-medium">Nível de Dificuldade (10% a 80%): <span id="dificuldade-valor">30</span>%</label>
+                            <input type="range" id="dificuldade-slider" min="10" max="80" value="30" class="w-full">
+                        </div>
+                        <div id="texto-evaporador" class="text-lg leading-relaxed p-4 border rounded-lg bg-gray-50"></div>
+                    </div>
+                `;
+                
+                const slider = document.getElementById('dificuldade-slider');
+                const valorLabel = document.getElementById('dificuldade-valor');
+                
+                function atualizarTextoEvaporador() {
+                    const dificuldade = slider.value;
+                    valorLabel.textContent = dificuldade;
+                    const porcentagem = dificuldade / 100;
+                    
+                    const palavras = textoOriginal.split(/(\s+)/); // Mantém espaços
+                    let contadorLacunas = 0;
+
+                    const html = palavras.map((palavra, index) => {
+                        const eEspaco = /^\s+$/.test(palavra);
+                        if (eEspaco || palavra === '') return palavra; // Mantém quebras de linha e espaços
+
+                        // Não esconde palavras muito curtas
+                        const deveEsconder = Math.random() < porcentagem && palavra.length > 3;
+
+                        if (deveEsconder) {
+                            contadorLacunas++;
+                            return `<input type="text" class="lacuna" data-resposta="${palavra.replace(/"/g, '&quot;')}" style="width: ${Math.max(60, palavra.length * 10)}px;" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">`;
+                        } else {
+                            return `<span>${palavra}</span>`;
+                        }
+                    }).join('');
+                    
+                    document.getElementById('texto-evaporador').innerHTML = html.replace(/\n/g, '<br>');
+                }
+
+                slider.addEventListener('input', atualizarTextoEvaporador);
+                atualizarTextoEvaporador(); // Chamada inicial
+            }
+
+            function handleEvaporadorInput(input) {
+                const respostaOriginal = input.dataset.resposta;
+                const valorDigitado = input.value;
+                
+                input.classList.remove('lacuna-correta', 'lacuna-errada');
+                
+                if (valorDigitado.length === 0) return; // Não marca se estiver vazio
+
+                // --- MELHORIA ---
+                // Normaliza as respostas removendo pontuação comum do final e espaços
+                const regexPontuacao = /[.,!?;:"]+$/;
+                const respostaLimpa = respostaOriginal.trim().replace(regexPontuacao, '');
+                const valorLimpo = valorDigitado.trim().replace(regexPontuacao, '');
+                
+                // Verificação (sem case-sensitive)
+                if (valorLimpo.toLowerCase() === respostaLimpa.toLowerCase()) {
+                    input.classList.add('lacuna-correta');
+                    input.value = respostaOriginal; // Corrige para a palavra original completa
+                    input.disabled = true; // Trava se acertar
+                } else if (valorDigitado.length >= respostaLimpa.length) {
+                    // Só marca como errado se o usuário digitou pelo menos o tamanho da palavra
+                    input.classList.add('lacuna-errada');
+                }
+            }
+
+            // --- MÉTODO 2: O QUEBRA-CABEÇA ---
+            function renderizarQuebraCabeca() {
+                areaDePratica.innerHTML = `
+                    <div class="bg-white p-6 rounded-lg shadow-md">
+                        <h2 class="text-2xl font-bold mb-4">Método 2: O Quebra-Cabeça (Ordem)</h2>
+                        <p class="text-gray-600 mb-6">Arraste os parágrafos da coluna da esquerda para a da direita, colocando-os na ordem correta.</p>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                            <div>
+                                <h3 class="font-semibold mb-2 text-center">Parágrafos Embaralhados</h3>
+                                <div id="origem" class="min-h-[300px] p-4 bg-gray-100 rounded-lg border border-gray-300"></div>
+                            </div>
+                            <div>
+                                <h3 class="font-semibold mb-2 text-center">Sua Ordem</h3>
+                                <div id="destino" class="min-h-[300px] p-4 bg-gray-100 rounded-lg border border-gray-300"></div>
+                            </div>
+                        </div>
+                        <button id="verificar-ordem-btn" class="mt-6 p-3 w-full bg-blue-600 text-white font-bold rounded-lg hover:bg-blue-700">
+                            Verificar Ordem
+                        </button>
+                    </div>
+                `;
+
+                const blocos = textoOriginal.split('\n').filter(p => p.trim() !== '');
+                const origemContainer = document.getElementById('origem');
+                const destinoContainer = document.getElementById('destino');
+                
+                // Fisher-Yates Shuffle
+                function shuffle(array) {
+                    for (let i = array.length - 1; i > 0; i--) {
+                        const j = Math.floor(Math.random() * (i + 1));
+                        [array[i], array[j]] = [array[j], array[i]];
+                    }
+                    return array;
+                }
+
+                const indicesEmbaralhados = shuffle(blocos.map((_, i) => i));
+
+                indicesEmbaralhados.forEach(i => {
+                    const bloco = blocos[i];
+                    const el = document.createElement('div');
+                    el.className = 'bloco-arrastavel p-3 bg-white border rounded-md shadow-sm mb-2';
+                    el.textContent = `${i + 1}. ${bloco.substring(0, 50)}...`; // Mostra o início
+                    el.draggable = true;
+                    el.dataset.index = i; // Guarda o índice CORRETO
+                    origemContainer.appendChild(el);
+                });
+
+                // Drag and Drop Handlers
+                let draggedItem = null;
+                areaDePratica.addEventListener('dragstart', (e) => {
+                    if (e.target.classList.contains('bloco-arrastavel')) {
+                        draggedItem = e.target;
+                        setTimeout(() => e.target.classList.add('opacity-50'), 0);
+                    }
+                });
+                areaDePratica.addEventListener('dragend', (e) => {
+                    if (draggedItem) {
+                        draggedItem.classList.remove('opacity-50');
+                        draggedItem = null;
+                    }
+                });
+                areaDePratica.addEventListener('dragover', (e) => {
+                    e.preventDefault(); // Necessário para permitir o drop
+                    const container = e.target.closest('#origem, #destino');
+                    if (container) {
+                        container.classList.add('drag-over');
+                    }
+                });
+                areaDePratica.addEventListener('dragleave', (e) => {
+                    const container = e.target.closest('#origem, #destino');
+                    if (container) {
+                        container.classList.remove('drag-over');
+                    }
+                });
+                areaDePratica.addEventListener('drop', (e) => {
+                    e.preventDefault();
+                    const container = e.target.closest('#origem, #destino');
+                    if (container && draggedItem) {
+                        container.appendChild(draggedItem);
+                        container.classList.remove('drag-over');
+                    }
+                });
+                
+                // Verificação
+                document.getElementById('verificar-ordem-btn').addEventListener('click', () => {
+                    const blocosOrdenados = Array.from(destinoContainer.children);
+                    let ordemCorreta = true;
+                    blocosOrdenados.forEach((bloco, i) => {
+                        bloco.classList.remove('bg-green-100', 'border-green-500', 'bg-red-100', 'border-red-500');
+                        const indiceCorreto = parseInt(bloco.dataset.index);
+                        if (indiceCorreto === i) {
+                            bloco.classList.add('bg-green-100', 'border-green-500');
+                        } else {
+                            bloco.classList.add('bg-red-100', 'border-red-500');
+                            ordemCorreta = false;
+                        }
+                    });
+                });
+            }
+
+            // --- MÉTODO 3: O DITADO ---
+            function renderizarDitado() {
+                areaDePratica.innerHTML = `
+                    <div class="bg-white p-6 rounded-lg shadow-md">
+                        <h2 class="text-2xl font-bold mb-4">Método 3: O Ditado (Verificador)</h2>
+                        <p class="text-gray-600 mb-6">Digite a redação de memória. As diferenças serão mostradas em tempo real abaixo.</p>
+                        
+                        <textarea id="texto-usuario-ditado" 
+                                  class="w-full h-48 p-4 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 mb-4"
+                                  placeholder="Comece a digitar..."></textarea>
+                        
+                        <h3 class="font-semibold mb-2">Comparação:</h3>
+                        <div id="resultado-diff" class="min-h-[150px] p-4 border rounded-lg bg-gray-50 leading-relaxed whitespace-pre-wrap"></div>
+                    </div>
+                `;
+            }
+
+            function handleDitadoInput(textarea) {
+                const digitado = textarea.value;
+                const resultadoContainer = document.getElementById('resultado-diff');
+                
+                // Usa a biblioteca Diff
+                const diff = Diff.diffWordsWithSpace(textoOriginal, digitado);
+                const fragment = document.createDocumentFragment();
+                
+                diff.forEach((part) => {
+                    let el;
+                    if (part.added) {
+                        el = document.createElement('ins'); // Verde (o que você adicionou)
+                    } else if (part.removed) {
+                        el = document.createElement('del'); // Vermelho (o que você esqueceu)
+                    } else {
+                        el = document.createElement('span'); // Normal
+                    }
+                    el.appendChild(document.createTextNode(part.value));
+                    fragment.appendChild(el);
+                });
+                
+                resultadoContainer.innerHTML = '';
+                resultadoContainer.appendChild(fragment);
+            }
+
+            // --- MÉTODO 4: TELEPROMPTER DE FOCO ---
+            function renderizarTeleprompter() {
+                teleprompterState.blocos = textoOriginal.split('\n').filter(p => p.trim() !== '');
+                teleprompterState.indice = 0;
+                teleprompterState.visivel = true;
+                
+                areaDePratica.innerHTML = `
+                    <div class="bg-white p-6 rounded-lg shadow-md max-w-3xl mx-auto">
+                        <h2 class="text-2xl font-bold mb-4 text-center">Método 4: Teleprompter de Foco</h2>
+                        <p class="text-gray-600 mb-6 text-center">Concentre-se em um parágrafo de cada vez. Use "Esconder" para testar sua memória.</p>
+                        
+                        <div id="display-teleprompter" class="min-h-[200px] p-6 border rounded-lg bg-gray-50 text-xl md:text-2xl leading-relaxed transition-colors duration-300">
+                            <!-- Conteúdo do parágrafo aqui -->
+                        </div>
+                        
+                        <div class="flex justify-between items-center mt-6">
+                            <button id="tele-anterior" class="p-3 bg-gray-200 rounded-lg hover:bg-gray-300">&larr; Anterior</button>
+                            <span id="tele-contador" class="font-medium text-gray-700"></span>
+                            <button id="tele-proximo" class="p-3 bg-gray-200 rounded-lg hover:bg-gray-300">Próximo &rarr;</button>
+                        </div>
+                        <button id="tele-mostrar-esconder" class="w-full mt-4 p-3 bg-blue-600 text-white font-bold rounded-lg hover:bg-blue-700">
+                            Esconder Texto
+                        </button>
+                    </div>
+                `;
+                
+                atualizarDisplayTeleprompter();
+            }
+
+            function atualizarDisplayTeleprompter() {
+                const display = document.getElementById('display-teleprompter');
+                const contador = document.getElementById('tele-contador');
+                const btnAnt = document.getElementById('tele-anterior');
+                const btnProx = document.getElementById('tele-proximo');
+                
+                if (!display) return; // Método não está ativo
+
+                display.textContent = teleprompterState.blocos[teleprompterState.indice];
+                contador.textContent = `Parágrafo ${teleprompterState.indice + 1} de ${teleprompterState.blocos.length}`;
+                
+                // Alterna visibilidade
+                display.style.color = teleprompterState.visivel ? 'inherit' : 'transparent';
+                
+                // Desabilita botões
+                btnAnt.disabled = teleprompterState.indice === 0;
+                btnProx.disabled = teleprompterState.indice === teleprompterState.blocos.length - 1;
+                btnAnt.classList.toggle('opacity-50', btnAnt.disabled);
+                btnProx.classList.toggle('opacity-50', btnProx.disabled);
+            }
+
+            // --- MÉTODO 5: MAPA DE GATILHOS ---
+            function renderizarGatilhos() {
+                if (gatilhosSalvos.length === 0) {
+                    gatilhosState.modo = 'edicao'; // Força edição se não houver gatilhos
+                }
+                
+                if (gatilhosState.modo === 'edicao') {
+                    renderizarGatilhosEdicao();
+                } else {
+                    renderizarGatilhosPratica();
+                }
+            }
+
+            function renderizarGatilhosEdicao() {
+                const palavrasHtml = textoOriginal.split(/(\s+)/).map((palavra, i) => {
+                    if (/^\s+$/.test(palavra) || palavra === '') return palavra.replace(/\n/g, '<br>');
+                    const eGatilho = gatilhosSalvos.includes(palavra);
+                    return `<span class="palavra-gatilho ${eGatilho ? 'gatilho-selecionado' : ''}" data-palavra="${palavra}">${palavra}</span>`;
+                }).join('');
+                
+                areaDePratica.innerHTML = `
+                    <div class="bg-white p-6 rounded-lg shadow-md">
+                        <h2 class="text-2xl font-bold mb-4">Método 5: Mapa de Gatilhos (Modo Edição)</h2>
+                        <p class="text-gray-600 mb-6">Clique nas palavras-chave mais importantes da sua redação. Elas servirão como "gatilhos" de memória.</p>
+                        
+                        <div class="p-4 border rounded-lg bg-gray-50 leading-relaxed mb-4">
+                            ${palavrasHtml}
+                        </div>
+                        
+                        <button id="salvar-gatilhos-btn" class="w-full p-3 bg-green-600 text-white font-bold rounded-lg hover:bg-green-700 mb-2">
+                            Salvar Gatilhos
+                        </button>
+                        ${gatilhosSalvos.length > 0 ? `
+                        <button id="praticar-gatilhos-btn" class="w-full p-3 bg-blue-600 text-white font-bold rounded-lg hover:bg-blue-700">
+                            Ir para Prática
+                        </button>` : ''}
+                    </div>
+                `;
+            }
+
+            function salvarGatilhos() {
+                const spansSelecionados = areaDePratica.querySelectorAll('.gatilho-selecionado');
+                gatilhosSalvos = Array.from(spansSelecionados).map(span => span.dataset.palavra);
+                // Remove duplicados
+                gatilhosSalvos = [...new Set(gatilhosSalvos)]; 
+                
+                localStorage.setItem('redacao_gatilhos', JSON.stringify(gatilhosSalvos));
+                gatilhosState.modo = 'pratica';
+                renderizarGatilhos();
+            }
+
+            function renderizarGatilhosPratica() {
+                const gatilhosHtml = gatilhosSalvos.map(g => `<span class="chip-gatilho m-1 inline-block">${g}</span>`).join(' ');
+
+                areaDePratica.innerHTML = `
+                    <div class="bg-white p-6 rounded-lg shadow-md">
+                        <h2 class="text-2xl font-bold mb-4">Método 5: Mapa de Gatilhos (Modo Prática)</h2>
+                        <p class="text-gray-600 mb-6">Use as palavras-chave abaixo como gatilhos para lembrar o texto completo. Digite o que lembrar.</p>
+                        
+                        <div class="p-4 border rounded-lg bg-gray-50 mb-4 min-h-[50px]">
+                            ${gatilhosHtml.length > 0 ? gatilhosHtml : '<p class="text-gray-500">Nenhum gatilho salvo. Vá para o "Modo Edição".</p>'}
+                        </div>
+                        
+                        <textarea class="w-full h-40 p-4 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 mb-4"
+                                  placeholder="Digite o que você lembra..."></textarea>
+                        
+                        <button id="revelar-texto-gatilho-btn" class="w-full p-3 bg-gray-600 text-white font-bold rounded-lg hover:bg-gray-700 mb-2">
+                            Revelar Texto Original
+                        </button>
+                        <div id="texto-original-oculto" class="p-4 border rounded-lg bg-gray-50 mt-4 leading-relaxed whitespace-pre-wrap hidden">
+                            ${textoOriginal.replace(/\n/g, '<br>')}
+                        </div>
+
+                        <button id="editar-gatilhos-btn" class="w-full p-3 mt-4 border border-blue-600 text-blue-600 font-bold rounded-lg hover:bg-blue-50">
+                            Modo Edição
+                        </button>
+                    </div>
+                `;
+            }
+
+            // --- INICIA O APP ---
+            inicializarApp();
+        });
+    </script>
+</body>
+</html>
+
